@@ -103,6 +103,11 @@ if [ ! -d rubberband ]; then
 fi
 
 # mpv
-[ ! -d mpv ] && git clone --depth 1 https://github.com/mpv-player/mpv
+if [ ! -d mpv ]; then
+	git clone --depth 1 https://github.com/mpv-player/mpv
+	# apply some patches
+	git -C mpv apply ../../patches/0001-vulkan-load-vulkan-1.1-functions-via-get_proc_addr.patch
+	git -C mpv apply ../../patches/0002-command-add-estimated-frame-number-to-MPV_EVENT_TICK.patch
+fi
 
 cd ..

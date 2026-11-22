@@ -1,0 +1,58 @@
+diff --git a/video/out/hwdec/hwdec_vulkan.c b/video/out/hwdec/hwdec_vulkan.c
+index 94998a3..41de19c 100644
+--- a/video/out/hwdec/hwdec_vulkan.c
++++ b/video/out/hwdec/hwdec_vulkan.c
+@@ -78,7 +78,14 @@ static int vulkan_init(struct ra_hwdec *hw)
+     uint32_t num_qf = 0;
+     VkQueueFamilyProperties2 *qf = NULL;
+     VkQueueFamilyVideoPropertiesKHR *qf_vid = NULL;
+-    vkGetPhysicalDeviceQueueFamilyProperties2(vk->vulkan->phys_device, &num_qf, NULL);
++    // Vulkan 1.1, not exported by Android's libvulkan.so below API 28
++    PFN_vkGetPhysicalDeviceQueueFamilyProperties2 GetPhysicalDeviceQueueFamilyProperties2 =
++        (PFN_vkGetPhysicalDeviceQueueFamilyProperties2)
++        vk->vkinst->get_proc_addr(vk->vkinst->instance,
++                                  "vkGetPhysicalDeviceQueueFamilyProperties2");
++    if (!GetPhysicalDeviceQueueFamilyProperties2)
++        goto error;
++    GetPhysicalDeviceQueueFamilyProperties2(vk->vulkan->phys_device, &num_qf, NULL);
+     if (!num_qf)
+         goto error;
+ 
+@@ -94,7 +101,7 @@ static int vulkan_init(struct ra_hwdec *hw)
+         };
+     }
+ 
+-    vkGetPhysicalDeviceQueueFamilyProperties2(vk->vulkan->phys_device, &num_qf, qf);
++    GetPhysicalDeviceQueueFamilyProperties2(vk->vulkan->phys_device, &num_qf, qf);
+ 
+     hw_device_ctx = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_VULKAN);
+     if (!hw_device_ctx)
+diff --git a/video/out/vulkan/context.c b/video/out/vulkan/context.c
+index 892396f..d245322 100644
+--- a/video/out/vulkan/context.c
++++ b/video/out/vulkan/context.c
+@@ -50,6 +50,15 @@ static inline OPT_STRING_VALIDATE_FUNC(vk_validate_dev)
+         goto done;
+     }
+ 
++    // Vulkan 1.1, not exported by Android's libvulkan.so below API 28
++    PFN_vkGetPhysicalDeviceProperties2 GetPhysicalDeviceProperties2 =
++        (PFN_vkGetPhysicalDeviceProperties2)
++        inst->get_proc_addr(inst->instance, "vkGetPhysicalDeviceProperties2");
++    if (!GetPhysicalDeviceProperties2) {
++        mp_info(log, "Vulkan 1.1 is not supported\n");
++        goto done;
++    }
++
+     uint32_t num = 0;
+     VkResult res = vkEnumeratePhysicalDevices(inst->instance, &num, NULL);
+     if (res != VK_SUCCESS) {
+@@ -87,7 +96,7 @@ static inline OPT_STRING_VALIDATE_FUNC(vk_validate_dev)
+         prop2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR;
+         prop2.pNext = &id_prop;
+ 
+-        vkGetPhysicalDeviceProperties2(devices[i], &prop2);
++        GetPhysicalDeviceProperties2(devices[i], &prop2);
+ 
+         const VkPhysicalDeviceProperties *prop = &prop2.properties;
+ 
